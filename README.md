@@ -1,43 +1,22 @@
-# 🔍 C Memory Leak Detector
+# C Memory Leak Detector
 
-> Un tracciatore leggero delle allocazioni dinamiche e rilevatore di memory leak scritto in **C standard (C99)**.
+Un piccolo tracciatore di allocazioni dinamiche e rilevatore di memory leak scritto in C99 puro, senza dipendenze esterne.
 
----
+## Perché l'ho scritto
+Mentre studiavo per l'esame di Informatica 1 all'Università di Bologna, uno dei problemi più frequenti con liste, code e alberi era dimenticare qualche `free()`. Su Linux si usa Valgrind, ma lavorando su Windows con MinGW/GCC volevo qualcosa di immediato da compilare senza dover passare da WSL.
 
-## 💡 Perché ho creato questo progetto?
+L'idea è semplice: includi l'header, compili `leak_detector.c` insieme al tuo progetto (senza cambiare le chiamate a `malloc`/`free`) e a fine programma ottieni un riepilogo con file, riga e byte rimasti allocati.
 
-Durante lo studio per l'esame di **Informatica 1** (superato con 30 e Lode presso l'Università di Bologna), uno degli scogli principali è sempre stata la corretta gestione dello heap: quando si implementano liste concatenate, code, pile o alberi binari, dimenticare anche una sola chiamata a `free()` porta a un **memory leak**.
-
-Su Linux si usa spesso **Valgrind**, ma lavorando in ambiente Windows con MinGW/GCC non è disponibile nativamente senza WSL. 
-
-Ho quindi sviluppato questo piccolo tool autonomo:
-- **Zero dipendenze esterne**: solo C standard puro, compilabile ovunque (Windows, Linux, macOS).
-- **Trasparente**: basta includere l'header e compilare il file `.c` insieme al proprio progetto. Non serve modificare le chiamate esistenti nel codice (`malloc` e `free` continuano a funzionare come al solito).
-- **Report chiaro e utile**: alla fine dell'esecuzione mostra subito **in quale file e a quale riga** è avvenuta l'allocazione dimenticata, insieme al numero esatto di byte persi.
-
----
-
-## ⚙️ Come Funziona
-
-Il funzionamento si basa su due elementi chiave del linguaggio C:
-
-1. **Macro del Preprocessore (`__FILE__` e `__LINE__`)**:
-   Nell'header `leak_detector.h`, le funzioni `malloc()`, `calloc()`, `realloc()` e `free()` vengono ridefinite:
+## Come funziona
+1. **Macro del preprocessore**: in `include/leak_detector.h` le chiamate a `malloc`, `calloc`, `realloc` e `free` vengono intercettate passando `__FILE__` e `__LINE__`:
    ```c
    #define malloc(size)  leak_malloc(size, __FILE__, __LINE__)
    #define free(ptr)     leak_free(ptr, __FILE__, __LINE__)
    ```
-   In questo modo il compilatore inietta le coordinate esatte del file sorgente a tempo di compilazione.
+2. **Lista dei blocchi attivi**: ogni allocazione aggiunge un nodo interno (indirizzo, dimensione, file, riga); ogni `free` lo rimuove. I nodi rimasti alla chiusura del programma sono i leak.
 
-2. **Lista Concatenata dei Blocchi Attivi**:
-   Ogni volta che viene allocata memoria, il tracker salva l'indirizzo restituito, la dimensione e la posizione sorgente all'interno di una lista concatenata interna.
-   Quando viene chiamata `free()`, il nodo corrispondente viene rimosso. Se al termine del programma la lista contiene ancora elementi, significa che ci sono deallocazioni mancanti.
-
----
-
-## 📋 Esempio di Output a Terminale
-
-Eseguendo il file dimostrativo (`main.c`), viene simulata sia un'allocazione corretta sia una lista in cui un nodo viene lasciato orfano:
+## Esempio di output
+Eseguendo il file di prova (`src/main.c`), che testa un'allocazione corretta e una lista con un nodo lasciato intenzionalmente orfano:
 
 ```text
 ==================================================
@@ -68,39 +47,26 @@ Eseguendo il file dimostrativo (`main.c`), viene simulata sia un'allocazione cor
 ==================================================
 ```
 
----
+## Compilazione ed esecuzione
 
-## 🚀 Come Compilare ed Eseguire
-
-### Con GCC su Windows o Linux:
+Con GCC (Windows / Linux / macOS):
 ```bash
 gcc -Wall -Wextra -std=c99 -Iinclude src/main.c src/leak_detector.c -o leak_detector
 ./leak_detector
 ```
 
-### Tramite script batch (Windows):
-```cmd
-build.bat
-```
-
-### Tramite Makefile:
+Con `make`:
 ```bash
 make run
 ```
 
----
+Su Windows (senza `make`):
+```cmd
+build.bat
+```
 
-## 🛠️ Come integrarlo in un altro progetto C
-
-1. Copia `include/leak_detector.h` e `src/leak_detector.c` nel tuo progetto.
-2. Includi `#include "leak_detector.h"` nei tuoi file sorgente.
-3. Chiama `leak_report()` prima del `return 0;` nel tuo `main()`.
-4. Compila includendo `leak_detector.c`.
-
----
-
-## 🎓 Competenze Consolidate
-- Allocazione dinamica dello heap (`malloc`, `calloc`, `realloc`, `free`).
-- Gestione di puntatori opachi (`void*`) e strutture dati a lista concatenata.
-- Utilizzo avanzato delle macro del preprocessore C (`__FILE__`, `__LINE__`).
-- Diagnostica e tracciamento a basso livello senza strumenti esterni pesanti.
+## Uso in un altro progetto
+1. Copia `include/leak_detector.h` e `src/leak_detector.c` nel progetto.
+2. Includi `#include "leak_detector.h"` nei sorgenti.
+3. Chiama `leak_report()` prima del `return 0;` nel `main()`.
+4. Compila includendo `src/leak_detector.c`.
