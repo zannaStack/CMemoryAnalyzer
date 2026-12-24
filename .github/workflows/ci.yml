@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Compile with GCC
+        run: gcc -Wall -Wextra -Werror -std=c99 -Iinclude src/main.c src/leak_detector.c -o leak_detector
+      - name: Run test program
+        run: ./leak_detector
